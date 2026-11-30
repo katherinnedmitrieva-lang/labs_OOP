@@ -19,6 +19,9 @@ public class Clinic
     // Аналітика (Лаба 10): статистика по лікарях і пацієнтах, джерела даних — менеджери цієї ж клініки.
     public AnalyticsManager Analytics { get; }
 
+    // Звіти іншої природи (Лаба 14): групування, топ-N, виручка по місяцях — окремо від Analytics.
+    public ReportManager Reports { get; }
+
     // Плани лікування (Лаба 11): зберігаються лише після перевірки ModelValidator.
     public TreatmentPlanManager TreatmentPlans { get; }
 
@@ -48,6 +51,7 @@ public class Clinic
         WaitingRoom = new WaitingQueue<Patient>();
         // Створюється ПІСЛЯ Patients, Doctors і Appointments: конструктор отримує вже готові менеджери.
         Analytics = new AnalyticsManager(Appointments, Doctors, Patients);
+        Reports = new ReportManager(Appointments, Doctors, Patients);
         TreatmentPlans = new TreatmentPlanManager();
         Logger = new ClinicLogger();
         Exporter = new ClinicExporter(this);

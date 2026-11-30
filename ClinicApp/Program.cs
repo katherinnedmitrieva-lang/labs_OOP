@@ -121,8 +121,9 @@ void RunMainMenu(Clinic activeClinic)
         Console.WriteLine("8 — Аналітика");
         Console.WriteLine("9 — Плани лікування — рефлексія, атрибути");
         Console.WriteLine("10 — Файли");
-        Console.WriteLine("11 — Тест GrowablePatientManager");
-        Console.WriteLine("12 — Розклад на дату");
+        Console.WriteLine("11 — Звіти");
+        Console.WriteLine("12 — Тест GrowablePatientManager");
+        Console.WriteLine("13 — Розклад на дату");
         Console.WriteLine("0 — Вихід");
         Console.Write("Ваш вибір: ");
         string choice = Console.ReadLine()!;
@@ -139,8 +140,9 @@ void RunMainMenu(Clinic activeClinic)
             case "8": AnalyticsMenu(activeClinic); break;
             case "9": TreatmentPlanMenu(activeClinic); break;
             case "10": FilesMenu(activeClinic); break;
-            case "11": RunGrowableDemo(); break;
-            case "12":
+            case "11": ReportsMenu(activeClinic); break;
+            case "12": RunGrowableDemo(); break;
+            case "13":
                 Console.Write("Дата (дд.мм.рррр): ");
                 if (DateTime.TryParse(Console.ReadLine()!, out DateTime date))
                     activeClinic.DisplaySchedule(date);
@@ -285,6 +287,129 @@ void WaitingRoomMenu(Clinic clinic)
         }
     }
 }
+// Меню «Звіти» (Лаба 14): по одному пункту на кожен метод ReportManager.
+// Тут цикли foreach/for доречні: це вивід, а не запит до даних. Порожній результат пояснюємо словами, а не мовчимо.
+void ReportsMenu(Clinic clinic)
+{
+    bool inMenu = true;
+    while (inMenu)
+    {
+        Console.WriteLine("\n── Звіти ───────────────────────");
+        Console.WriteLine("  1. Спеціальності");
+        Console.WriteLine("  2. Найзавантаженіший лікар");
+        Console.WriteLine("  3. Пацієнти з кількома візитами");
+        Console.WriteLine("  4. Топ-3 лікарів за виручкою");
+        Console.WriteLine("  5. Чи є термінові записи");
+        Console.WriteLine("  6. Активні спеціальності");
+        Console.WriteLine("  7. Виручка по місяцях");
+        Console.WriteLine("  0. Назад");
+        Console.Write("Оберіть: ");
+        string? choice = Console.ReadLine();
+        if (choice == null) break;   // кінець введення — виходимо, а не крутимо цикл вічно
+
+        switch (choice.Trim())
+        {
+            case "1":
+                {
+                    // ToList(): запит виконується один раз, і ми можемо і перевірити, чи є дані, і вивести їх.
+                    List<SpecialityReport> rows = clinic.Reports.GetSpecialityStats().ToList();
+                    if (rows.Count == 0)
+                    {
+                        Console.WriteLine("Лікарів ще немає, тож звіт по спеціальностях порожній.");
+                        break;
+                    }
+                    foreach (SpecialityReport row in rows)
+                    {
+                        Console.WriteLine("  " + row);
+                    }
+                    break;
+                }
+            case "2":
+                {
+                    string? name = clinic.Reports.FindBusiestDoctorName();
+                    if (name == null)
+                        Console.WriteLine("Немає лікарів.");
+                    else
+                        Console.WriteLine($"Найзавантаженіший лікар: {name}");
+                    break;
+                }
+            case "3":
+                {
+                    // Параметр звіту запитуємо в користувача.
+                    if (!TryReadInt("Мінімальна кількість візитів: ", out int minVisits)) break;
+                    if (minVisits < 1)
+                    {
+                        Console.WriteLine("Кількість візитів має бути не меншою за 1.");
+                        break;
+                    }
+                    List<string> names = clinic.Reports.GetPatientsWithMultipleVisits(minVisits).ToList();
+                    if (names.Count == 0)
+                    {
+                        Console.WriteLine($"Немає пацієнтів, які мають щонайменше {minVisits} візитів.");
+                        break;
+                    }
+                    for (int i = 0; i < names.Count; i++)
+                    {
+                        Console.WriteLine($"  {i + 1}. {names[i]}");
+                    }
+                    break;
+                }
+            case "4":
+                {
+                    List<DoctorStats> top = clinic.Reports.GetTopEarners(3).ToList();
+                    if (top.Count == 0)
+                    {
+                        Console.WriteLine("Немає лікарів.");
+                        break;
+                    }
+                    // Імена вирівнюємо за найдовшим, щоб суми стояли в колонку; суму виводимо з двома знаками.
+                    int width = top.Max(s => s.DoctorName.Length);
+                    for (int i = 0; i < top.Count; i++)
+                    {
+                        Console.WriteLine($"  {i + 1}. {top[i].DoctorName.PadRight(width)} — {top[i].TotalRevenue:F2} грн");
+                    }
+                    break;
+                }
+            case "5":
+                Console.WriteLine(clinic.Reports.HasAnyUrgentAppointments()
+                    ? "Так, термінові записи є."
+                    : "Ні, термінових записів немає.");
+                break;
+            case "6":
+                {
+                    List<Speciality> specialities = clinic.Reports.GetActiveSpecialities().ToList();
+                    if (specialities.Count == 0)
+                    {
+                        Console.WriteLine("Лікарів ще немає, тож активних спеціальностей немає.");
+                        break;
+                    }
+                    foreach (Speciality speciality in specialities)
+                    {
+                        Console.WriteLine("  - " + ClinicFormatter.FormatSpeciality(speciality));
+                    }
+                    break;
+                }
+            case "7":
+                {
+                    var months = clinic.Reports.GetMonthlyRevenue().ToList();
+                    if (months.Count == 0)
+                    {
+                        Console.WriteLine("Записів ще немає, тож виручки по місяцях немає.");
+                        break;
+                    }
+                    foreach (var month in months)
+                    {
+                        // Місяць із двох цифр: D2 дає «05», а не «5».
+                        Console.WriteLine($"  {month.Year}/{month.Month.ToString("D2")} — {month.Total:F2} грн");
+                    }
+                    break;
+                }
+            case "0": inMenu = false; break;
+            default: Console.WriteLine("Невідомий пункт меню."); break;
+        }
+    }
+}
+
 // Меню «Файли» (Лаба 12): журнал, експорт звітів, імпорт CSV.
 void FilesMenu(Clinic clinic)
 {
