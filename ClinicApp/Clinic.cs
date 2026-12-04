@@ -22,6 +22,9 @@ public class Clinic
     // Звіти іншої природи (Лаба 14): групування, топ-N, виручка по місяцях — окремо від Analytics.
     public ReportManager Reports { get; }
 
+    // Конвеєр «фільтр → дія» над записами (Лаба 15): фасад над AppointmentFilter і AppointmentProcessor.
+    public AppointmentPipeline Pipeline { get; }
+
     // Плани лікування (Лаба 11): зберігаються лише після перевірки ModelValidator.
     public TreatmentPlanManager TreatmentPlans { get; }
 
@@ -52,6 +55,7 @@ public class Clinic
         // Створюється ПІСЛЯ Patients, Doctors і Appointments: конструктор отримує вже готові менеджери.
         Analytics = new AnalyticsManager(Appointments, Doctors, Patients);
         Reports = new ReportManager(Appointments, Doctors, Patients);
+        Pipeline = new AppointmentPipeline();
         TreatmentPlans = new TreatmentPlanManager();
         Logger = new ClinicLogger();
         Exporter = new ClinicExporter(this);
